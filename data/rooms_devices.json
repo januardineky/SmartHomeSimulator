@@ -1,0 +1,24 @@
+[
+  {
+    "namaRuangan": "Ruang Tamu",
+    "perangkat": [
+      {"tipe":"Lamp", "nama":"Lampu Utama", "daya":15.0, "esensial":true, "status":true, "error":false, "nilai":80},
+      {"tipe":"AirConditioner", "nama":"AC Ruang Tamu", "daya":800.0, "esensial":false, "status":false, "error":false, "nilai":25},
+      {"tipe":"Television", "nama":"Smart TV", "daya":120.0, "esensial":false, "status":false, "error":false, "nilai":30}
+    ]
+  },
+  {
+    "namaRuangan": "Kamar Tidur",
+    "perangkat": [
+      {"tipe":"Lamp", "nama":"Lampu Tidur", "daya":10.0, "esensial":false, "status":false, "error":false, "nilai":40},
+      {"tipe":"Fan", "nama":"Kipas Angin", "daya":45.0, "esensial":false, "status":false, "error":false, "nilai":3},
+      {"tipe":"AirConditioner", "nama":"AC", "daya":3000.0, "esensial":true, "status":false, "error":false, "nilai":25}
+    ]
+  },
+  {
+    "namaRuangan": "Kebun",
+    "perangkat": [
+      {"tipe":"Lamp", "nama":"Lampu Bawah Air", "daya":1500.0, "esensial":false, "status":false, "error":false, "nilai":80}
+    ]
+  }
+]

@@ -60,23 +60,20 @@ public class SmartHome {
     }
 
     public void aktifkanModeHemat(boolean aktif) {
-    this.modeHematAktif = aktif;
+        this.modeHematAktif = aktif;
         if (aktif) {
-            catatLog("Mode Hemat diaktifkan. Mematikan perangkat non-esensial...");
+            catatLog("Mode Hemat Energi DIAKTIFKAN.");
             for (Room room : daftarRuangan) {
                 for (Device device : room.getDaftarPerangkat()) {
-                    if (device.isStatus() && !device.isEsensial()) {
-                        try {
-                            device.matikan();
-                            catatLog("Auto-OFF (Mode Hemat): " + device.getNamaPerangkat() + " di " + room.getNamaRuangan() + " dimatikan.");
-                        } catch (DeviceErrorException e) {
-                            catatLog("Gagal Auto-OFF (Mode Hemat): " + e.getMessage());
-                        }
+                    boolean nyalaSebelum = device.isStatus();
+                    device.terapkanModeHemat();
+                    if (nyalaSebelum && !device.isStatus()) {
+                        catatLog("Auto-OFF (Mode Hemat): " + device.getNamaPerangkat() + " di " + room.getNamaRuangan() + " dimatikan.");
                     }
                 }
             }
         } else {
-            catatLog("Mode Hemat dinonaktifkan.");
+            catatLog("Mode Hemat Energi DINONAKTIFKAN.");
         }
     }
 

@@ -35,7 +35,7 @@ public class AirConditioner extends Device {
 
     @Override
     public void terapkanModeHemat() {
-        if (this.suhuTarget < 25) {
+        if (this.status && !this.kondisiError && this.suhuTarget < 25) {
             this.suhuTarget = 25;
         }
     }

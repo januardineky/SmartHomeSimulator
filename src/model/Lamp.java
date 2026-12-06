@@ -33,9 +33,9 @@ public class Lamp extends Device {
         this.kecerahan = kecerahan;
     }
 
-    @Override
+@Override
     public void terapkanModeHemat() {
-        if (!esensial && status) {
+        if (this.status && !this.esensial) {
             this.status = false;
         }
     }

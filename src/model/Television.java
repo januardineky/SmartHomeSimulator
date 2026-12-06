@@ -35,7 +35,7 @@ public class Television extends Device {
 
     @Override
     public void terapkanModeHemat() {
-        if (!esensial && status) {
+        if (this.status && !this.esensial) {
             this.status = false;
         }
     }

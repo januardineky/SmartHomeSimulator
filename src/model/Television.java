@@ -12,10 +12,13 @@ import exception.DeviceErrorException;
 import exception.InvalidInputException;
 
 public class Television extends Device {
-    private int volume; // 0 - 100
+    private int volume; // 0 - 100%
 
     public Television(String namaPerangkat, double dayaWatt, boolean esensial, int volume) {
         super(namaPerangkat, dayaWatt, esensial);
+        if (volume < 0 || volume > 100) {
+            throw new IllegalArgumentException("Volume TV harus di antara 0 hingga 100%.");
+        }
         this.volume = volume;
     }
 
@@ -28,20 +31,20 @@ public class Television extends Device {
             throw new DeviceErrorException("TV " + namaPerangkat + " sedang error.");
         }
         if (volume < 0 || volume > 100) {
-            throw new InvalidInputException("Volume TV harus di antara 0 hingga 100.");
+            throw new InvalidInputException("Volume TV harus di antara 0 hingga 100%.");
         }
         this.volume = volume;
     }
 
     @Override
     public void terapkanModeHemat() {
-        if (this.status && !this.esensial) {
+        if (this.status && !this.esensial && !this.kondisiError) {
             this.status = false;
         }
     }
 
     @Override
     public String getInfoPengaturan() {
-        return "Volume: " + volume;
+        return "Volume: " + volume + "%";
     }
 }

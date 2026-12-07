@@ -16,12 +16,13 @@ public class AirConditioner extends Device {
 
     public AirConditioner(String namaPerangkat, double dayaWatt, boolean esensial, int suhuTarget) {
         super(namaPerangkat, dayaWatt, esensial);
+        if (suhuTarget < 16 || suhuTarget > 30) {
+            throw new IllegalArgumentException("Suhu target AC harus di antara 16 hingga 30°C.");
+        }
         this.suhuTarget = suhuTarget;
     }
 
-    public int getSuhuTarget() {
-        return suhuTarget;
-    }
+    public int getSuhuTarget() { return suhuTarget; }
 
     public void setSuhuTarget(int suhuTarget) throws DeviceErrorException, InvalidInputException {
         if (kondisiError) {

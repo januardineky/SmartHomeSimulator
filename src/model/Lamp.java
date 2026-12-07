@@ -16,12 +16,13 @@ public class Lamp extends Device {
 
     public Lamp(String namaPerangkat, double dayaWatt, boolean esensial, int kecerahan) {
         super(namaPerangkat, dayaWatt, esensial);
+        if (kecerahan < 0 || kecerahan > 100) {
+            throw new IllegalArgumentException("Kecerahan harus di antara 0 hingga 100%.");
+        }
         this.kecerahan = kecerahan;
     }
 
-    public int getKecerahan() {
-        return kecerahan;
-    }
+    public int getKecerahan() { return kecerahan; }
 
     public void setKecerahan(int kecerahan) throws DeviceErrorException, InvalidInputException {
         if (kondisiError) {
@@ -33,9 +34,9 @@ public class Lamp extends Device {
         this.kecerahan = kecerahan;
     }
 
-@Override
+    @Override
     public void terapkanModeHemat() {
-        if (this.status && !this.esensial) {
+        if (this.status && !this.esensial && !this.kondisiError) {
             this.status = false;
         }
     }

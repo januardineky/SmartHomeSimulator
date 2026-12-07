@@ -14,6 +14,11 @@ public class EnergyRecord {
     private double biaya;
 
     public void hitungEnergi(double dayaWatt, double durasiJam, double tarifPerKwh) {
+        if (Double.isNaN(dayaWatt) || Double.isInfinite(dayaWatt) || dayaWatt < 0
+                || Double.isNaN(durasiJam) || Double.isInfinite(durasiJam) || durasiJam <= 0
+                || Double.isNaN(tarifPerKwh) || Double.isInfinite(tarifPerKwh) || tarifPerKwh < 0) {
+            throw new IllegalArgumentException("Nilai daya, durasi, dan tarif harus berupa angka valid.");
+        }
         this.durasi = durasiJam;
         this.kWh = (dayaWatt * durasiJam) / 1000.0;
         this.biaya = this.kWh * tarifPerKwh;

@@ -53,10 +53,69 @@ public class Mainframe extends javax.swing.JFrame {
         };
         tblAturan.setModel(modelAturan);
 
+        boolean modeHematAwal = smartHome.isModeHematAktif();
+        btnModeHemat.setSelected(modeHematAwal);
+        btnModeHemat.setText(modeHematAwal ? "Mode Hemat: ON" : "Mode Hemat: OFF");
+
+        EnvironmentCondition envAwal = smartHome.getKondisiLingkungan();
+        txtSuhu.setText(String.valueOf(envAwal.getSuhu()));
+        cbCahaya.setSelectedItem(envAwal.getCahaya());
+        chkGerakan.setSelected(envAwal.isGerakan());
+        
+        cekJadwalTerlewatSaatBuka();
         refreshSemuaTampilan();
         rapikanSemuaTombol(this);
         mulaiTimerJadwal();
         btnUbahRuangan.setEnabled(true);
+    }
+    
+    private void cekJadwalTerlewatSaatBuka() {
+        String[] namaHari = {"Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"};
+        String hariSekarang = namaHari[java.time.LocalDate.now().getDayOfWeek().getValue() - 1];
+        java.time.LocalTime jamSekarang = java.time.LocalTime.now();
+
+        boolean adaPerubahan = false;
+        StringBuilder daftarTerlewat = new StringBuilder();
+
+        for (Room room : smartHome.getDaftarRuangan()) {
+            for (Device dev : room.getDaftarPerangkat()) {
+                for (Schedule s : dev.getDaftarJadwal()) {
+                    if (!s.isAktif() || !s.getHari().equalsIgnoreCase(hariSekarang)) {
+                        continue;
+                    }
+
+                    // Kasus 1: Jadwal hari ini sudah terlewat (jamSekarang >= jamSelesai)
+                    if (!jamSekarang.isBefore(s.getJamSelesai())) {
+                        String info = dev.getNamaPerangkat() + " (" + s.getHari() + " " + s.getJamMulai() + " - " + s.getJamSelesai() + ")";
+                        smartHome.catatLog("Jadwal terlewat saat aplikasi ditutup: " + info);
+                        daftarTerlewat.append("- ").append(info).append("\n");
+                        s.setSedangBerjalanOlehJadwal(false);
+                        adaPerubahan = true;
+                    }
+                    // Kasus 2: Aplikasi dibuka di tengah-tengah jadwal yang sedang berlangsung
+                    else if (!jamSekarang.isBefore(s.getJamMulai()) && jamSekarang.isBefore(s.getJamSelesai())) {
+                        try {
+                            if (!dev.isStatus()) {
+                                dev.nyalakan();
+                                if (smartHome.isModeHematAktif() && dev instanceof AirConditioner) {
+                                    dev.terapkanModeHemat();
+                                }
+                                smartHome.catatLog("Jadwal otomatis (saat buka): " + dev.getNamaPerangkat() + " dinyalakan (" + s.getJamMulai() + " - " + s.getJamSelesai() + ").");
+                                adaPerubahan = true;
+                            }
+                            s.setSedangBerjalanOlehJadwal(true);
+                        } catch (Exception ex) {
+                            smartHome.catatLog("Gagal eksekusi jadwal pada " + dev.getNamaPerangkat() + ": " + ex.getMessage());
+                            adaPerubahan = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (adaPerubahan) {
+            smartHome.tanganiOverloadDaya();
+        }
     }
     
     private void mulaiTimerJadwal() {
@@ -73,7 +132,8 @@ public class Mainframe extends javax.swing.JFrame {
                             continue;
                         }
                         try {
-                            if (!jamSekarang.isBefore(s.getJamMulai()) && jamSekarang.isBefore(s.getJamSelesai())) {
+                            boolean dalamRentang = !jamSekarang.isBefore(s.getJamMulai()) && jamSekarang.isBefore(s.getJamSelesai());
+                            if (dalamRentang && !s.isSedangBerjalanOlehJadwal()) {
                                 if (!dev.isStatus()) {
                                     dev.nyalakan();
                                     if (smartHome.isModeHematAktif() && dev instanceof AirConditioner) {
@@ -82,10 +142,14 @@ public class Mainframe extends javax.swing.JFrame {
                                     smartHome.catatLog("Jadwal otomatis: " + dev.getNamaPerangkat() + " dinyalakan (" + s.getJamMulai() + " - " + s.getJamSelesai() + ").");
                                     adaPerubahan = true;
                                 }
-                            } else if (!jamSekarang.isBefore(s.getJamSelesai()) && dev.isStatus()) {
-                                dev.matikan();
-                                smartHome.catatLog("Jadwal otomatis: " + dev.getNamaPerangkat() + " dimatikan (jadwal berakhir).");
-                                adaPerubahan = true;
+                                s.setSedangBerjalanOlehJadwal(true);
+                            } else if (!dalamRentang && s.isSedangBerjalanOlehJadwal()) {
+                                if (dev.isStatus()) {
+                                    dev.matikan();
+                                    smartHome.catatLog("Jadwal otomatis: " + dev.getNamaPerangkat() + " dimatikan (jadwal berakhir).");
+                                    adaPerubahan = true;
+                                }
+                                s.setSedangBerjalanOlehJadwal(false);
                             }
                         } catch (Exception ex) {
                             smartHome.catatLog("Gagal eksekusi jadwal pada " + dev.getNamaPerangkat() + ": " + ex.getMessage());
@@ -96,7 +160,7 @@ public class Mainframe extends javax.swing.JFrame {
             }
 
             if (adaPerubahan) {
-                smartHome.cekOverloadDaya();
+                smartHome.tanganiOverloadDaya();
                 refreshSemuaTampilan();
             }
         });
@@ -106,7 +170,7 @@ public class Mainframe extends javax.swing.JFrame {
     private void rapikanSemuaTombol(java.awt.Container container) {
         for (java.awt.Component c : container.getComponents()) {
             if (c instanceof javax.swing.JComboBox || c instanceof javax.swing.JCheckBox) {
-                continue; // Jangan ubah ComboBox dan CheckBox
+                continue;
             } else if (c instanceof javax.swing.AbstractButton) {
                 javax.swing.AbstractButton btn = (javax.swing.AbstractButton) c;
                 btn.setContentAreaFilled(false);
@@ -724,25 +788,40 @@ public class Mainframe extends javax.swing.JFrame {
     }//GEN-LAST:event_cbRuanganActionPerformed
 
     private void btnTambahRuangActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnTambahRuangActionPerformed
+        if (!currentUser.isAdministrator()) {
+            JOptionPane.showMessageDialog(this, "Hanya Administrator yang dapat menambah ruangan.", "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         String nama = JOptionPane.showInputDialog(this, "Nama ruangan baru:");
-        if (nama != null && !nama.trim().isEmpty()) {
-            try {
-                smartHome.tambahRuangan(currentUser, new Room(nama.trim()));
-                refreshSemuaTampilan();
-            } catch (InvalidInputException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
-            }
+        if (nama == null) return;
+        if (nama.trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Nama ruangan tidak boleh kosong.", "Input Tidak Valid", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        try {
+            smartHome.tambahRuangan(currentUser, new Room(nama.trim()));
+            refreshSemuaTampilan();
+            cbRuangan.setSelectedItem(nama.trim());
+        } catch (InvalidInputException | IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Gagal Menambah Ruangan", JOptionPane.WARNING_MESSAGE);
         }        // TODO add your handling code here:
     }//GEN-LAST:event_btnTambahRuangActionPerformed
 
     private void btnHapusRuangActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnHapusRuangActionPerformed
         Room room = getRuanganTerpilih();
         if (room == null) return;
+        int konfirmasi = JOptionPane.showConfirmDialog(
+                this,
+                "Yakin ingin menghapus ruangan '" + room.getNamaRuangan() + "' beserta semua perangkatnya?",
+                "Konfirmasi Hapus",
+                JOptionPane.YES_NO_OPTION
+        );
+        if (konfirmasi != JOptionPane.YES_OPTION) return;
         try {
             smartHome.hapusRuangan(currentUser, room);
             refreshSemuaTampilan();
         } catch (InvalidInputException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Gagal Menghapus", JOptionPane.WARNING_MESSAGE);
         }        // TODO add your handling code here:
     }//GEN-LAST:event_btnHapusRuangActionPerformed
 
@@ -777,7 +856,9 @@ public class Mainframe extends javax.swing.JFrame {
             else if (dev instanceof Television) ((Television) dev).setVolume(nilai);
             smartHome.catatLog("Pengaturan " + dev.getNamaPerangkat() + " diubah: " + dev.getInfoPengaturan());
             refreshSemuaTampilan();
-        } catch (Exception ex) {
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Input harus berupa bilangan bulat yang valid!", "Format Salah", JOptionPane.ERROR_MESSAGE);
+        } catch (DeviceErrorException | InvalidInputException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Gagal Mengatur", JOptionPane.ERROR_MESSAGE);
         }        // TODO add your handling code here:
     }//GEN-LAST:event_btnAturActionPerformed
@@ -797,48 +878,77 @@ public class Mainframe extends javax.swing.JFrame {
             JOptionPane.showMessageDialog(this, "Perangkat " + dev.getNamaPerangkat() + " sedang dalam kondisi ERROR dan tidak tersedia!", "Perangkat Error (BR-01)", JOptionPane.ERROR_MESSAGE);
             return;
         }
-        String hari = JOptionPane.showInputDialog(this, "Hari (misal: Senin):", "Senin");
+        String[] daftarHari = {"Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"};
+        String hari = (String) JOptionPane.showInputDialog(this, "Pilih Hari:", "Hari Jadwal",
+                JOptionPane.QUESTION_MESSAGE, null, daftarHari, daftarHari[0]);
+        if (hari == null) return;
+
         String mulai = JOptionPane.showInputDialog(this, "Jam Mulai (HH:mm):", "18:00");
+        if (mulai == null) return;
         String selesai = JOptionPane.showInputDialog(this, "Jam Selesai (HH:mm):", "22:00");
-        if (hari == null || mulai == null || selesai == null) return;
+        if (selesai == null) return;
+
         try {
-            Schedule s = new Schedule(hari, LocalTime.parse(mulai), LocalTime.parse(selesai), true);
+            Schedule s = new Schedule(hari, LocalTime.parse(mulai.trim()), LocalTime.parse(selesai.trim()), true);
             dev.tambahJadwal(s);
-            smartHome.catatLog("Jadwal ditambahkan pada " + dev.getNamaPerangkat());
+            smartHome.catatLog("Jadwal ditambahkan pada " + dev.getNamaPerangkat() + " (" + hari + " " + s.getJamMulai() + "-" + s.getJamSelesai() + ")");
             refreshLog();
             JOptionPane.showMessageDialog(this, "Jadwal berhasil ditambahkan!");
-        } catch (ScheduleConflictException | InvalidInputException ex) {
+        } catch (ScheduleConflictException | InvalidInputException | DeviceErrorException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Jadwal Gagal", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Format jam salah! Gunakan HH:mm.", "Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Format jam salah! Gunakan format HH:mm (contoh: 08:30).", "Error", JOptionPane.ERROR_MESSAGE);
         }        // TODO add your handling code here:
     }//GEN-LAST:event_btnJadwalActionPerformed
 
     private void btnTambahDevActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnTambahDevActionPerformed
+        if (!currentUser.isAdministrator()) {
+            JOptionPane.showMessageDialog(this, "Hanya Administrator yang dapat menambah perangkat.", "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         Room room = getRuanganTerpilih();
-        if (room == null) return;
+        if (room == null) {
+            JOptionPane.showMessageDialog(this, "Buat atau pilih ruangan terlebih dahulu.");
+            return;
+        }
         String[] tipeList = {"Lamp", "AirConditioner", "Fan", "Television"};
         String tipe = (String) JOptionPane.showInputDialog(this, "Pilih tipe perangkat:", "Tambah Perangkat",
                 JOptionPane.QUESTION_MESSAGE, null, tipeList, tipeList[0]);
         if (tipe == null) return;
+
         String nama = JOptionPane.showInputDialog(this, "Nama perangkat:");
+        if (nama == null) return;
+        if (nama.trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Nama perangkat tidak boleh kosong.", "Input Tidak Valid", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
         String dayaStr = JOptionPane.showInputDialog(this, "Daya (Watt):", "50");
-        int esensialOpt = JOptionPane.showConfirmDialog(this, "Apakah perangkat ini esensial?", "Esensial", JOptionPane.YES_NO_OPTION);
-        if (nama == null || dayaStr == null) return;
+        if (dayaStr == null) return;
+
         try {
-            double daya = Double.parseDouble(dayaStr);
+            double daya = Double.parseDouble(dayaStr.trim());
+            if (Double.isNaN(daya) || Double.isInfinite(daya) || daya <= 0) {
+                JOptionPane.showMessageDialog(this, "Daya watt harus angka valid lebih dari 0.", "Input Tidak Valid", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            int esensialOpt = JOptionPane.showConfirmDialog(this, "Apakah perangkat ini esensial?", "Esensial", JOptionPane.YES_NO_OPTION);
+            if (esensialOpt == JOptionPane.CLOSED_OPTION) return;
+
             boolean esensial = (esensialOpt == JOptionPane.YES_OPTION);
             Device dev;
             switch (tipe) {
-                case "AirConditioner": dev = new AirConditioner(nama, daya, esensial, 24); break;
-                case "Fan": dev = new Fan(nama, daya, esensial, 2); break;
-                case "Television": dev = new Television(nama, daya, esensial, 25); break;
-                default: dev = new Lamp(nama, daya, esensial, 80); break;
+                case "AirConditioner": dev = new AirConditioner(nama.trim(), daya, esensial, 24); break;
+                case "Fan": dev = new Fan(nama.trim(), daya, esensial, 2); break;
+                case "Television": dev = new Television(nama.trim(), daya, esensial, 25); break;
+                default: dev = new Lamp(nama.trim(), daya, esensial, 80); break;
             }
             room.tambahPerangkat(currentUser, dev);
-            smartHome.catatLog("Perangkat " + nama + " ditambahkan ke " + room.getNamaRuangan());
+            smartHome.catatLog("Perangkat " + dev.getNamaPerangkat() + " ditambahkan ke " + room.getNamaRuangan());
             refreshSemuaTampilan();
-        } catch (Exception ex) {
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Daya watt harus berupa angka yang valid!", "Format Salah", JOptionPane.ERROR_MESSAGE);
+        } catch (InvalidInputException | IllegalArgumentException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Gagal", JOptionPane.WARNING_MESSAGE);
         }        // TODO add your handling code here:
     }//GEN-LAST:event_btnTambahDevActionPerformed
@@ -847,8 +957,16 @@ public class Mainframe extends javax.swing.JFrame {
         Room room = getRuanganTerpilih();
         Device dev = getPerangkatTerpilih();
         if (room == null || dev == null) return;
+        int konfirmasi = JOptionPane.showConfirmDialog(
+                this,
+                "Yakin ingin menghapus perangkat '" + dev.getNamaPerangkat() + "'?",
+                "Konfirmasi Hapus",
+                JOptionPane.YES_NO_OPTION
+        );
+        if (konfirmasi != JOptionPane.YES_OPTION) return;
         try {
             room.hapusPerangkat(currentUser, dev);
+            smartHome.hapusAturanUntukPerangkat(dev);
             smartHome.catatLog("Perangkat " + dev.getNamaPerangkat() + " dihapus dari " + room.getNamaRuangan());
             refreshSemuaTampilan();
         } catch (InvalidInputException ex) {
@@ -858,7 +976,7 @@ public class Mainframe extends javax.swing.JFrame {
 
     private void btnJalankanAutoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnJalankanAutoActionPerformed
         try {
-            double suhu = Double.parseDouble(txtSuhu.getText());
+            double suhu = Double.parseDouble(txtSuhu.getText().trim());
             String cahaya = (String) cbCahaya.getSelectedItem();
             boolean gerakan = chkGerakan.isSelected();
             smartHome.getKondisiLingkungan().ubahKondisi(suhu, cahaya, gerakan);
@@ -867,10 +985,16 @@ public class Mainframe extends javax.swing.JFrame {
             JOptionPane.showMessageDialog(this, "Kondisi lingkungan diperbarui & otomatisasi dieksekusi.");
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "Masukkan angka suhu yang valid!", "Error", JOptionPane.ERROR_MESSAGE);
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Input Tidak Valid", JOptionPane.WARNING_MESSAGE);
         }        // TODO add your handling code here:
     }//GEN-LAST:event_btnJalankanAutoActionPerformed
 
     private void btnTambahAturanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnTambahAturanActionPerformed
+        if (!currentUser.isAdministrator()) {
+            JOptionPane.showMessageDialog(this, "Hanya Administrator yang dapat menambah aturan otomatisasi.", "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         Room room = getRuanganTerpilih();
         if (room == null || room.getDaftarPerangkat().isEmpty()) {
             JOptionPane.showMessageDialog(this, "Pastikan ruangan terpilih memiliki minimal 1 perangkat.");
@@ -880,17 +1004,48 @@ public class Mainframe extends javax.swing.JFrame {
         Device target = (Device) JOptionPane.showInputDialog(this, "Pilih Perangkat Target:", "Perangkat Target",
                 JOptionPane.QUESTION_MESSAGE, null, daftarDev, daftarDev[0]);
         if (target == null) return;
+
         String nama = JOptionPane.showInputDialog(this, "Nama aturan:", "Auto Suhu Panas");
+        if (nama == null) return;
+        if (nama.trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Nama aturan tidak boleh kosong.", "Input Tidak Valid", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
         String param = (String) JOptionPane.showInputDialog(this, "Parameter:", "Parameter",
                 JOptionPane.QUESTION_MESSAGE, null, new String[]{"suhu", "cahaya", "gerakan"}, "suhu");
-        String op = (String) JOptionPane.showInputDialog(this, "Operator:", "Operator",
-                JOptionPane.QUESTION_MESSAGE, null, new String[]{">", "<", "=="}, ">");
-        String nilai = JOptionPane.showInputDialog(this, "Nilai ambang (misal: 30 / Gelap / true):", "30");
+        if (param == null) return;
+
+        String op;
+        String nilai;
+        if ("suhu".equals(param)) {
+            op = (String) JOptionPane.showInputDialog(this, "Operator:", "Operator",
+                    JOptionPane.QUESTION_MESSAGE, null, new String[]{">", "<", "=="}, ">");
+            if (op == null) return;
+            nilai = JOptionPane.showInputDialog(this, "Nilai ambang suhu (-50 s.d. 100°C):", "30");
+            if (nilai == null) return;
+        } else if ("cahaya".equals(param)) {
+            op = "==";
+            nilai = (String) JOptionPane.showInputDialog(this, "Kondisi cahaya:", "Nilai Ambang",
+                    JOptionPane.QUESTION_MESSAGE, null, new String[]{"Gelap", "Terang"}, "Gelap");
+            if (nilai == null) return;
+        } else {
+            op = "==";
+            nilai = (String) JOptionPane.showInputDialog(this, "Ada gerakan?", "Nilai Ambang",
+                    JOptionPane.QUESTION_MESSAGE, null, new String[]{"true", "false"}, "true");
+            if (nilai == null) return;
+        }
+
         String aksi = (String) JOptionPane.showInputDialog(this, "Aksi:", "Aksi",
                 JOptionPane.QUESTION_MESSAGE, null, new String[]{"NYALAKAN", "MATIKAN"}, "NYALAKAN");
-        if (nama != null && param != null && op != null && nilai != null && aksi != null) {
-            smartHome.tambahAturan(new AutomationRule(nama, param, op, nilai, aksi, target));
+        if (aksi == null) return;
+
+        try {
+            AutomationRule rule = new AutomationRule(nama.trim(), param, op, nilai.trim(), aksi, target);
+            smartHome.tambahAturan(currentUser, rule);
             refreshSemuaTampilan();
+        } catch (InvalidInputException | IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Aturan Tidak Valid", JOptionPane.WARNING_MESSAGE);
         }        // TODO add your handling code here:
     }//GEN-LAST:event_btnTambahAturanActionPerformed
 
@@ -952,8 +1107,8 @@ public class Mainframe extends javax.swing.JFrame {
 
         try {
             double durasi = Double.parseDouble(inputDurasi.trim());
-            if (durasi <= 0) {
-                JOptionPane.showMessageDialog(this, "Durasi harus lebih dari 0 jam.", "Input Tidak Valid", JOptionPane.WARNING_MESSAGE);
+            if (Double.isNaN(durasi) || Double.isInfinite(durasi) || durasi <= 0) {
+                JOptionPane.showMessageDialog(this, "Durasi harus angka valid lebih dari 0 jam.", "Input Tidak Valid", JOptionPane.WARNING_MESSAGE);
                 return;
             }
 
@@ -1004,26 +1159,17 @@ public class Mainframe extends javax.swing.JFrame {
             JOptionPane.showMessageDialog(this, "Hanya Administrator yang dapat mengubah ruangan.", "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        Object selected = cbRuangan.getSelectedItem();
-        if (selected == null) return;
-
-        String namaPilih = selected.toString();
-        Room room = null;
-        for (Room r : smartHome.getDaftarRuangan()) {
-            if (r.getNamaRuangan().equals(namaPilih)) {
-                room = r;
-                break;
-            }
-        }
+        Room room = getRuanganTerpilih();
         if (room == null) return;
 
         String namaBaru = JOptionPane.showInputDialog(this, "Nama Ruangan Baru:", room.getNamaRuangan());
-        if (namaBaru != null && !namaBaru.trim().isEmpty()) {
-            String namaLama = room.getNamaRuangan();
-            room.setNamaRuangan(namaBaru.trim());
-            smartHome.catatLog("Ruangan '" + namaLama + "' diubah menjadi '" + room.getNamaRuangan() + "'.");
+        if (namaBaru == null) return;
+        try {
+            smartHome.ubahNamaRuangan(currentUser, room, namaBaru);
             refreshSemuaTampilan();
             cbRuangan.setSelectedItem(room.getNamaRuangan());
+        } catch (InvalidInputException | IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Gagal Mengubah Ruangan", JOptionPane.WARNING_MESSAGE);
         }        // TODO add your handling code here:
     }//GEN-LAST:event_btnUbahRuanganActionPerformed
 
@@ -1032,27 +1178,35 @@ public class Mainframe extends javax.swing.JFrame {
             JOptionPane.showMessageDialog(this, "Hanya Administrator yang dapat mengubah perangkat.", "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        Room room = getRuanganTerpilih();
         Device dev = getPerangkatTerpilih();
-        if (dev == null) return;
+        if (room == null || dev == null) return;
 
         String namaBaru = JOptionPane.showInputDialog(this, "Nama Perangkat Baru:", dev.getNamaPerangkat());
-        if (namaBaru == null || namaBaru.trim().isEmpty()) return;
+        if (namaBaru == null) return;
+        if (namaBaru.trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Nama perangkat tidak boleh kosong.", "Input Tidak Valid", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        for (Device d : room.getDaftarPerangkat()) {
+            if (d != dev && d.getNamaPerangkat().equalsIgnoreCase(namaBaru.trim())) {
+                JOptionPane.showMessageDialog(this, "Perangkat dengan nama tersebut sudah ada di ruangan ini.", "Duplikat", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+        }
 
         String dayaStr = JOptionPane.showInputDialog(this, "Daya Watt Baru:", String.valueOf(dev.getDayaWatt()));
         if (dayaStr == null) return;
 
         try {
             double dayaBaru = Double.parseDouble(dayaStr.trim());
-            if (dayaBaru <= 0) {
-                JOptionPane.showMessageDialog(this, "Daya watt harus lebih dari 0.", "Input Tidak Valid", JOptionPane.WARNING_MESSAGE);
+            if (Double.isNaN(dayaBaru) || Double.isInfinite(dayaBaru) || dayaBaru <= 0) {
+                JOptionPane.showMessageDialog(this, "Daya watt harus angka valid lebih dari 0.", "Input Tidak Valid", JOptionPane.WARNING_MESSAGE);
                 return;
             }
             int pilihEsensial = JOptionPane.showConfirmDialog(
-                    this,
-                    "Apakah perangkat ini bersifat Esensial?",
-                    "Status Esensial",
-                    JOptionPane.YES_NO_OPTION
-            );
+                    this, "Apakah perangkat ini bersifat Esensial?", "Status Esensial", JOptionPane.YES_NO_OPTION);
+            if (pilihEsensial == JOptionPane.CLOSED_OPTION) return;
 
             dev.setNamaPerangkat(namaBaru.trim());
             dev.setDayaWatt(dayaBaru);
@@ -1063,6 +1217,8 @@ public class Mainframe extends javax.swing.JFrame {
             refreshSemuaTampilan();
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "Daya watt harus berupa angka yang valid.", "Format Salah", JOptionPane.ERROR_MESSAGE);
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Input Tidak Valid", JOptionPane.WARNING_MESSAGE);
         }        // TODO add your handling code here:
     }//GEN-LAST:event_btnUbahPerangkatActionPerformed
 

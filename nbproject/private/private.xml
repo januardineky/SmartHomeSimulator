@@ -9,6 +9,15 @@
             <file>file:/C:/latihan/projectakhirpbo/SmartHomeSimulator/src/model/Room.java</file>
             <file>file:/C:/latihan/projectakhirpbo/SmartHomeSimulator/src/model/SmartHome.java</file>
             <file>file:/C:/latihan/projectakhirpbo/SmartHomeSimulator/src/ui/Mainframe.java</file>
+            <file>file:/C:/latihan/projectakhirpbo/SmartHomeSimulator/src/model/ActivityLog.java</file>
+            <file>file:/C:/latihan/projectakhirpbo/SmartHomeSimulator/src/model/User.java</file>
+            <file>file:/C:/latihan/projectakhirpbo/SmartHomeSimulator/src/model/EnvironmentCondition.java</file>
+            <file>file:/C:/latihan/projectakhirpbo/SmartHomeSimulator/src/model/EnergyRecord.java</file>
+            <file>file:/C:/latihan/projectakhirpbo/SmartHomeSimulator/src/model/AirConditioner.java</file>
+            <file>file:/C:/latihan/projectakhirpbo/SmartHomeSimulator/src/model/Fan.java</file>
+            <file>file:/C:/latihan/projectakhirpbo/SmartHomeSimulator/src/model/Lamp.java</file>
+            <file>file:/C:/latihan/projectakhirpbo/SmartHomeSimulator/src/model/AutomationRule.java</file>
+            <file>file:/C:/latihan/projectakhirpbo/SmartHomeSimulator/src/model/Television.java</file>
         </group>
     </open-files>
 </project-private>

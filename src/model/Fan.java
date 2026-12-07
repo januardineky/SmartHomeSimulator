@@ -16,12 +16,13 @@ public class Fan extends Device {
 
     public Fan(String namaPerangkat, double dayaWatt, boolean esensial, int kecepatan) {
         super(namaPerangkat, dayaWatt, esensial);
+        if (kecepatan < 1 || kecepatan > 5) {
+            throw new IllegalArgumentException("Kecepatan kipas harus di antara level 1 hingga 5.");
+        }
         this.kecepatan = kecepatan;
     }
 
-    public int getKecepatan() {
-        return kecepatan;
-    }
+    public int getKecepatan() { return kecepatan; }
 
     public void setKecepatan(int kecepatan) throws DeviceErrorException, InvalidInputException {
         if (kondisiError) {
@@ -35,7 +36,7 @@ public class Fan extends Device {
 
     @Override
     public void terapkanModeHemat() {
-        if (this.status && !this.esensial) {
+        if (this.status && !this.esensial && !this.kondisiError) {
             this.status = false;
         }
     }

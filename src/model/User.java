@@ -13,17 +13,12 @@ public class User {
     private String peran;
 
     public User(String nama, String peran) {
-        this.nama = nama;
-        this.peran = peran;
+        this.nama = (nama != null && !nama.trim().isEmpty()) ? nama.trim() : "User";
+        this.peran = (peran != null && !peran.trim().isEmpty()) ? peran.trim() : "Anggota";
     }
 
-    public String getNama() {
-        return nama;
-    }
-
-    public String getPeran() {
-        return peran;
-    }
+    public String getNama() { return nama; }
+    public String getPeran() { return peran; }
 
     public boolean isAdministrator() {
         return "Administrator".equalsIgnoreCase(this.peran);

@@ -23,8 +23,8 @@ public abstract class Device {
     protected List<EnergyRecord> riwayatEnergi;
 
     public Device(String namaPerangkat, double dayaWatt, boolean esensial) {
-        this.namaPerangkat = namaPerangkat;
-        this.dayaWatt = dayaWatt;
+        setNamaPerangkat(namaPerangkat);
+        setDayaWatt(dayaWatt);
         this.esensial = esensial;
         this.status = false;
         this.kondisiError = false;
@@ -45,7 +45,6 @@ public abstract class Device {
         }
         this.status = false;
     }
-    
 
     public boolean cekBentrokJadwal(Schedule jadwalBaru) {
         for (Schedule s : daftarJadwal) {
@@ -60,6 +59,9 @@ public abstract class Device {
         if (kondisiError) {
             throw new DeviceErrorException("Perangkat " + namaPerangkat + " sedang ERROR dan tidak tersedia untuk dijadwalkan.");
         }
+        if (jadwalBaru == null) {
+            throw new IllegalArgumentException("Jadwal tidak boleh kosong.");
+        }
         if (cekBentrokJadwal(jadwalBaru)) {
             throw new ScheduleConflictException("Jadwal bentrok dengan jadwal aktif lain pada " + namaPerangkat);
         }
@@ -68,9 +70,7 @@ public abstract class Device {
 
     public boolean hasJadwalAktif() {
         for (Schedule s : daftarJadwal) {
-            if (s.isAktif()) {
-                return true;
-            }
+            if (s.isAktif()) return true;
         }
         return false;
     }
@@ -80,12 +80,18 @@ public abstract class Device {
         record.hitungEnergi(this.dayaWatt, durasiJam, tarifPerKwh);
         riwayatEnergi.add(record);
     }
-    
+
     public void setNamaPerangkat(String namaPerangkat) {
-        this.namaPerangkat = namaPerangkat;
+        if (namaPerangkat == null || namaPerangkat.trim().isEmpty()) {
+            throw new IllegalArgumentException("Nama perangkat tidak boleh kosong.");
+        }
+        this.namaPerangkat = namaPerangkat.trim();
     }
 
     public void setDayaWatt(double dayaWatt) {
+        if (Double.isNaN(dayaWatt) || Double.isInfinite(dayaWatt) || dayaWatt <= 0) {
+            throw new IllegalArgumentException("Daya perangkat harus lebih dari 0 Watt.");
+        }
         this.dayaWatt = dayaWatt;
     }
 
@@ -95,13 +101,20 @@ public abstract class Device {
     public String getNamaPerangkat() { return namaPerangkat; }
     public boolean isStatus() { return status; }
     public boolean isKondisiError() { return kondisiError; }
-    public void setKondisiError(boolean kondisiError) { this.kondisiError = kondisiError; }
+
+    public void setKondisiError(boolean kondisiError) {
+        this.kondisiError = kondisiError;
+        if (kondisiError) {
+            this.status = false; // Perangkat error otomatis mati agar tidak menyumbang daya aktif
+        }
+    }
+
     public double getDayaWatt() { return dayaWatt; }
     public boolean isEsensial() { return esensial; }
     public void setEsensial(boolean esensial) { this.esensial = esensial; }
     public List<Schedule> getDaftarJadwal() { return daftarJadwal; }
     public List<EnergyRecord> getRiwayatEnergi() { return riwayatEnergi; }
-    
+
     @Override
     public String toString() {
         return namaPerangkat;

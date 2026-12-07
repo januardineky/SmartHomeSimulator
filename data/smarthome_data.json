@@ -1,9 +1,9 @@
 {
   "namaRumah": "Smart Home Simulator",
   "batasDaya": 2200.0,
-  "tarifPerKwh": 1444.7,
+  "tarifPerKwh": 1444.70,
   "modeHematAktif": true,
-  "suhu": 31.0,
-  "cahaya": "Terang",
+  "suhu": 32.5,
+  "cahaya": "Gelap",
   "gerakan": false
 }

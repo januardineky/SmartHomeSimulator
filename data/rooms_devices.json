@@ -2,23 +2,18 @@
   {
     "namaRuangan": "Ruang Tamu",
     "perangkat": [
-      {"tipe":"Lamp", "nama":"Lampu Utama", "daya":15.0, "esensial":true, "status":true, "error":false, "nilai":80},
-      {"tipe":"AirConditioner", "nama":"AC Ruang Tamu", "daya":800.0, "esensial":true, "status":true, "error":false, "nilai":25},
-      {"tipe":"Television", "nama":"Smart TV", "daya":120.0, "esensial":false, "status":false, "error":false, "nilai":30}
+      {"tipe":"Lamp", "nama":"Lampu Utama", "daya":15.0, "esensial":true, "status":false, "error":false, "nilai":80, "jadwal":""},
+      {"tipe":"AirConditioner", "nama":"AC Ruang Tamu", "daya":800.0, "esensial":false, "status":false, "error":false, "nilai":25, "jadwal":""},
+      {"tipe":"Television", "nama":"Smart TV", "daya":120.0, "esensial":false, "status":false, "error":false, "nilai":30, "jadwal":""}
     ]
   },
   {
     "namaRuangan": "Kamar Tidur",
     "perangkat": [
-      {"tipe":"Lamp", "nama":"Lampu Tidur", "daya":10.0, "esensial":false, "status":false, "error":false, "nilai":40},
-      {"tipe":"Fan", "nama":"Kipas Angin", "daya":45.0, "esensial":false, "status":false, "error":false, "nilai":3},
-      {"tipe":"AirConditioner", "nama":"AC", "daya":3000.0, "esensial":true, "status":false, "error":false, "nilai":25}
-    ]
-  },
-  {
-    "namaRuangan": "Kebun",
-    "perangkat": [
-      {"tipe":"Lamp", "nama":"Lampu Bawah Air", "daya":1500.0, "esensial":false, "status":false, "error":false, "nilai":80}
+      {"tipe":"Lamp", "nama":"Lampu Tidur", "daya":10.0, "esensial":false, "status":false, "error":false, "nilai":40, "jadwal":""},
+      {"tipe":"Fan", "nama":"Kipas Angin", "daya":45.0, "esensial":false, "status":false, "error":false, "nilai":3, "jadwal":""},
+      {"tipe":"AirConditioner", "nama":"ac", "daya":3000.0, "esensial":false, "status":false, "error":false, "nilai":25, "jadwal":""},
+      {"tipe":"Television", "nama":"TV 42\" Baru", "daya":10.0, "esensial":false, "status":true, "error":false, "nilai":25, "jadwal":"Senin|10:29|10:33|true;Senin|10:46|10:50|true"}
     ]
   }
 ]

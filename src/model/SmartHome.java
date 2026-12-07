@@ -24,8 +24,11 @@ public class SmartHome {
     private EnvironmentCondition kondisiLingkungan;
 
     public SmartHome(String namaRumah, double batasDaya, double tarifPerKwh) {
-        this.namaRumah = namaRumah;
-        this.batasDaya = batasDaya;
+        this.namaRumah = (namaRumah != null && !namaRumah.trim().isEmpty()) ? namaRumah.trim() : "Smart Home";
+        setBatasDaya(batasDaya);
+        if (Double.isNaN(tarifPerKwh) || Double.isInfinite(tarifPerKwh) || tarifPerKwh <= 0) {
+            throw new IllegalArgumentException("Tarif per kWh harus lebih dari 0.");
+        }
         this.tarifPerKwh = tarifPerKwh;
         this.modeHematAktif = false;
         this.daftarRuangan = new ArrayList<>();
@@ -35,24 +38,87 @@ public class SmartHome {
     }
 
     public void tambahRuangan(User user, Room room) throws InvalidInputException {
-        if (!user.isAdministrator()) {
+        if (user == null || !user.isAdministrator()) {
             throw new InvalidInputException("Hanya Administrator yang dapat menambah ruangan.");
+        }
+        if (room == null) {
+            throw new InvalidInputException("Ruangan tidak boleh kosong.");
+        }
+        for (Room r : daftarRuangan) {
+            if (r.getNamaRuangan().equalsIgnoreCase(room.getNamaRuangan())) {
+                throw new InvalidInputException("Ruangan '" + room.getNamaRuangan() + "' sudah ada.");
+            }
         }
         daftarRuangan.add(room);
         catatLog("Ruangan ditambahkan: " + room.getNamaRuangan());
     }
 
+    public void ubahNamaRuangan(User user, Room room, String namaBaru) throws InvalidInputException {
+        if (user == null || !user.isAdministrator()) {
+            throw new InvalidInputException("Hanya Administrator yang dapat mengubah ruangan.");
+        }
+        if (room == null || namaBaru == null || namaBaru.trim().isEmpty()) {
+            throw new InvalidInputException("Nama ruangan baru tidak boleh kosong.");
+        }
+        String bersih = namaBaru.trim();
+        for (Room r : daftarRuangan) {
+            if (r != room && r.getNamaRuangan().equalsIgnoreCase(bersih)) {
+                throw new InvalidInputException("Ruangan dengan nama '" + bersih + "' sudah ada.");
+            }
+        }
+        String namaLama = room.getNamaRuangan();
+        room.setNamaRuangan(bersih);
+        catatLog("Ruangan '" + namaLama + "' diubah menjadi '" + room.getNamaRuangan() + "'.");
+    }
+
     public void hapusRuangan(User user, Room room) throws InvalidInputException {
-        if (!user.isAdministrator()) {
+        if (user == null || !user.isAdministrator()) {
             throw new InvalidInputException("Hanya Administrator yang dapat menghapus ruangan.");
+        }
+        if (room == null) return;
+        if (room.hasPerangkatDenganJadwalAktif()) {
+            throw new InvalidInputException("Ruangan '" + room.getNamaRuangan() + "' tidak dapat dihapus karena masih memiliki perangkat dengan jadwal aktif.");
+        }
+        for (Device d : room.getDaftarPerangkat()) {
+            hapusAturanUntukPerangkat(d);
         }
         daftarRuangan.remove(room);
         catatLog("Ruangan dihapus: " + room.getNamaRuangan());
     }
 
+    public void hapusAturanUntukPerangkat(Device device) {
+        if (device == null) return;
+        daftarAturan.removeIf(r -> r.getPerangkatTarget() == device);
+    }
+
+    public void tambahAturan(User user, AutomationRule rule) throws InvalidInputException {
+        if (user == null || !user.isAdministrator()) {
+            throw new InvalidInputException("Hanya Administrator yang dapat menambah aturan otomatisasi.");
+        }
+        tambahAturan(rule);
+    }
+
     public void tambahAturan(AutomationRule rule) {
+        if (rule == null) return;
         daftarAturan.add(rule);
         catatLog("Aturan otomatisasi ditambahkan: " + rule.getNamaAturan());
+    }
+
+    // Method khusus untuk StorageManager agar tidak menduplikasi log saat memuat data
+    public void muatRuanganTanpaLog(Room room) {
+        if (room != null) daftarRuangan.add(room);
+    }
+
+    public void muatAturanTanpaLog(AutomationRule rule) {
+        if (rule != null) daftarAturan.add(rule);
+    }
+
+    public void setModeHematTanpaLog(boolean aktif) {
+        this.modeHematAktif = aktif;
+    }
+
+    public void tambahLogLangsung(ActivityLog log) {
+        if (log != null) riwayatLog.add(log);
     }
 
     public void catatLog(String aktivitas) {
@@ -66,9 +132,18 @@ public class SmartHome {
             for (Room room : daftarRuangan) {
                 for (Device device : room.getDaftarPerangkat()) {
                     boolean nyalaSebelum = device.isStatus();
+                    int suhuSebelum = (device instanceof AirConditioner)
+                            ? ((AirConditioner) device).getSuhuTarget() : -1;
+
                     device.terapkanModeHemat();
+
                     if (nyalaSebelum && !device.isStatus()) {
                         catatLog("Auto-OFF (Mode Hemat): " + device.getNamaPerangkat() + " di " + room.getNamaRuangan() + " dimatikan.");
+                    } else if (device instanceof AirConditioner) {
+                        int suhuSesudah = ((AirConditioner) device).getSuhuTarget();
+                        if (suhuSesudah != suhuSebelum) {
+                            catatLog("Mode Hemat: Suhu " + device.getNamaPerangkat() + " disesuaikan dari " + suhuSebelum + "°C ke " + suhuSesudah + "°C.");
+                        }
                     }
                 }
             }
@@ -79,18 +154,16 @@ public class SmartHome {
 
     public void jalankanOtomatisasi() {
         for (AutomationRule rule : daftarAturan) {
-            if (rule.evaluasiKondisi(kondisiLingkungan)) {
-                try {
+            try {
+                if (rule.evaluasiKondisi(kondisiLingkungan)) {
                     rule.eksekusiAksi(modeHematAktif);
                     catatLog("Otomatisasi [" + rule.getNamaAturan() + "] berhasil dijalankan pada " + rule.getPerangkatTarget().getNamaPerangkat());
-                } catch (Exception e) {
-                    catatLog("Otomatisasi [" + rule.getNamaAturan() + "] GAGAL: " + e.getMessage());
                 }
+            } catch (Exception e) {
+                catatLog("Otomatisasi [" + rule.getNamaAturan() + "] GAGAL: " + e.getMessage());
             }
         }
-        if (cekOverloadDaya()) {
-            catatLog("PERINGATAN: Total daya aktif melebihi batas daya (" + batasDaya + " Watt)!");
-        }
+        tanganiOverloadDaya();
     }
 
     public double hitungTotalDayaAktif() {
@@ -108,7 +181,7 @@ public class SmartHome {
     public boolean cekOverloadDaya() {
         return hitungTotalDayaAktif() > batasDaya;
     }
-    
+
     public void tanganiOverloadDaya() {
         if (!cekOverloadDaya()) {
             return;
@@ -129,11 +202,21 @@ public class SmartHome {
                 }
             }
         }
+        if (cekOverloadDaya()) {
+            catatLog("PERINGATAN: Daya masih overload (" + hitungTotalDayaAktif() + " W) karena perangkat menyala yang tersisa bersifat esensial/error.");
+        }
     }
 
     public String getNamaRumah() { return namaRumah; }
     public double getBatasDaya() { return batasDaya; }
-    public void setBatasDaya(double batasDaya) { this.batasDaya = batasDaya; }
+
+    public void setBatasDaya(double batasDaya) {
+        if (Double.isNaN(batasDaya) || Double.isInfinite(batasDaya) || batasDaya <= 0) {
+            throw new IllegalArgumentException("Batas daya harus lebih dari 0 Watt.");
+        }
+        this.batasDaya = batasDaya;
+    }
+
     public double getTarifPerKwh() { return tarifPerKwh; }
     public boolean isModeHematAktif() { return modeHematAktif; }
     public List<Room> getDaftarRuangan() { return daftarRuangan; }

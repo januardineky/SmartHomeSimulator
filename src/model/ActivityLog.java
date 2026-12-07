@@ -12,17 +12,21 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 public class ActivityLog {
+    public static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss");
     private LocalDateTime waktu;
     private String aktivitas;
 
     public ActivityLog(String aktivitas) {
-        this.waktu = LocalDateTime.now();
-        this.aktivitas = aktivitas;
+        this(LocalDateTime.now(), aktivitas);
+    }
+
+    public ActivityLog(LocalDateTime waktu, String aktivitas) {
+        this.waktu = (waktu != null) ? waktu : LocalDateTime.now();
+        this.aktivitas = (aktivitas != null) ? aktivitas : "";
     }
 
     public String formatLog() {
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss");
-        return "[" + waktu.format(formatter) + "] " + aktivitas;
+        return "[" + waktu.format(FORMATTER) + "] " + aktivitas;
     }
 
     public LocalDateTime getWaktu() { return waktu; }
